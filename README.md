@@ -21,7 +21,7 @@ If you use Instagram's Edits app on a Mac, it builds the cut there as normal cli
 ## Install it
 
 1. Download this repo (the green Code button, then Download ZIP) and unzip it.
-2. Move the `reel-cutter` folder into your Claude skills folder: `~/.claude/skills/`
+2. Inside the folder you unzipped there is another folder called `reel-cutter`. That inner one is the skill. Move it into your Claude skills folder: `~/.claude/skills/`
 3. Start a new session and say: "Cut this video for me", with your raw video and your script.
 
 ## It's not perfect

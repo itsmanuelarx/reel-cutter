@@ -4,7 +4,8 @@
 Needs ffmpeg on the PATH. No other dependencies.
 
   cutlist.py audio    take.mov take.wav            # 16 kHz mono audio for transcription
-  cutlist.py words    take.json                    # print the transcript, one numbered line per segment
+  cutlist.py words    take.json                    # the transcript, one numbered line per segment (-w adds every word's time)
+  cutlist.py pauses   take.wav                     # every pause in the audio: where a cut can go, and where nobody is speaking
   cutlist.py snap     take.wav picks.json -o edl.json
   cutlist.py preview  take.wav edl.json -o cut.wav # the cut as audio, to transcribe again and check
   cutlist.py export   take.mov edl.json -o cut.mp4 # only if you are not building in an editor
@@ -43,6 +44,10 @@ def snap(picks, sil):
 
     Whisper's word times are often 100 to 200 ms off. The pause either side of a line is
     where the real word boundary is, so the cut goes there, with a little air left in.
+
+    A tiny sound inside a pause is deliberately NOT merged away: a quiet short word such as
+    "If" looks exactly like a click, and half a second of spare air is a far smaller problem
+    than a missing word. The clip lengths printed by `snap` show where air was left.
     """
     ranges = []
     for t0, t1 in picks:
@@ -66,11 +71,20 @@ def cmd_audio(a):
 def cmd_words(a):
     for i, s in enumerate(json.load(open(a.transcript))["segments"]):
         print(f"{i:3d}  {s['start']:7.2f}-{s['end']:7.2f}  {s['text'].strip()}")
+        if a.w:
+            print("       " + "  ".join(f"{w['start']:.2f} {w['word'].strip()}" for w in s.get("words", [])))
+
+
+def cmd_pauses(a):
+    for s, e in silences(a.wav):
+        print(f"{s:8.2f} to {e:8.2f}  ({e - s:.2f} s)")
 
 
 def cmd_snap(a):
     edl = snap(json.load(open(a.picks)), silences(a.wav))
     json.dump(edl, open(a.out, "w"), indent=1)
+    for i, (x, y) in enumerate(edl["ranges"]):
+        print(f"clip {i + 1}: {x:8.2f} to {y:8.2f}  ({y - x:.2f} s)")
     print(f"{len(edl['ranges'])} clips, {edl['total']} s -> {a.out}")
 
 
@@ -116,13 +130,15 @@ def cmd_selftest(_):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name, args in {"audio": ["video", "wav"], "words": ["transcript"], "snap": ["wav", "picks"],
+    for name, args in {"audio": ["video", "wav"], "words": ["transcript"], "pauses": ["wav"], "snap": ["wav", "picks"],
                        "preview": ["wav", "edl"], "export": ["video", "edl"], "selftest": []}.items():
         sp = sub.add_parser(name)
         for arg in args:
             sp.add_argument(arg)
         if name in ("snap", "preview", "export"):
             sp.add_argument("-o", "--out", required=True)
+        if name == "words":
+            sp.add_argument("-w", action="store_true", help="also print the start time of every word")
     a = p.parse_args()
     try:
         globals()[f"cmd_{a.cmd}"](a)
